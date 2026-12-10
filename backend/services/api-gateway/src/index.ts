@@ -21,7 +21,7 @@ const PORT = process.env.PORT || 3000;
 const MONGODB_URI = process.env.MONGODB_URI;
 
 app.use(cors({
-    origin: "http://localhost:5173",
+    origin: process.env.CORS_ORIGIN || "http://localhost:5173",
     credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
 }));
@@ -57,14 +57,14 @@ app.use((req: IAuthRequest, res: Response, next: NextFunction) => {
 
 // ? Add these to env
 const services = {
-    "/task": "http://localhost:4000/api/v1",
-    "/user": "http://localhost:5000/api/v1",
-    "/auth": "http://localhost:5000/api/v1",
-    "/profile": "http://localhost:5000/api/v1", 
-    "/group-productivity-timer": "http://localhost:9000/api/v1",
-    "/productivity-timer": "http://localhost:6000/api/v1",
-    "/notification": "http://localhost:10000/api/v1",
-    "/dashboard": "http://localhost:7000/api/v1",
+    "/task": `${process.env.TASKS_SERVICE_URL || "http://localhost:4000"}/api/v1`,
+    "/user": `${process.env.AUTH_SERVICE_URL || "http://localhost:5000"}/api/v1`,
+    "/auth": `${process.env.AUTH_SERVICE_URL || "http://localhost:5000"}/api/v1`,
+    "/profile": `${process.env.AUTH_SERVICE_URL || "http://localhost:5000"}/api/v1`,
+    "/group-productivity-timer": `${process.env.GROUP_PRODUCTIVITY_TIMER_SERVICE_URL || "http://localhost:9000"}/api/v1`,
+    "/productivity-timer": `${process.env.PRODUCTIVITY_TIMER_SERVICE_URL || "http://localhost:6000"}/api/v1`,
+    "/notification": `${process.env.NOTIFICATION_SERVICE_URL || "http://localhost:10000"}/api/v1`,
+    "/dashboard": `${process.env.DASHBOARD_SERVICE_URL || "http://localhost:7000"}/api/v1`,
 } as Record<string, string>;
 
 

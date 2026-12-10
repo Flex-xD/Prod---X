@@ -4,71 +4,218 @@ services:
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper-data:/var/lib/zookeeper/data
+      - zookeeper-log:/var/lib/zookeeper/log
+    restart: unless-stopped
 
   kafka:
     image: confluentinc/cp-kafka:7.5.0
-    ports:
-      - "9092:9092"
+    depends_on:
+      - zookeeper
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+      KAFKA_LISTENERS: INTERNAL://0.0.0.0:9092,HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-    depends_on:
-      - zookeeper
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    ports:
+      - "127.0.0.1:9092:29092"
+    healthcheck:
+      test: ["CMD", "kafka-topics", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
 
   redis:
-    image: redis:7
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+      args:
+        SERVICE_PATH: services/api-gateway
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in backend/.env}
+      KAFKA_BROKER: kafka:9092
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in backend/.env}
+      JWT_SECRET: ${ACCESS_TOKEN_SECRET:?Set ACCESS_TOKEN_SECRET in backend/.env}
+      PRODX_SERVICE_KEY: ${PRODX_SERVICE_KEY:?Set PRODX_SERVICE_KEY in backend/.env}
+      TASKS_SERVICE_URL: http://tasks-service:4000
+      AUTH_SERVICE_URL: http://auth-service:5000
+      GROUP_PRODUCTIVITY_TIMER_SERVICE_URL: http://group-productivity-timer:9000
+      PRODUCTIVITY_TIMER_SERVICE_URL: http://productivity-timer:6000
+      NOTIFICATION_SERVICE_URL: http://notification-service:10000
+      DASHBOARD_SERVICE_URL: http://dashboard-service:7000
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
   auth-service:
     build:
       context: .
-      dockerfile: services/auth-service/Dockerfile
-    ports:
-      - "5000:5000"
-  api-gateway:
-    build: 
-      context: .
-      dockerfile: services/api-gateway/Dockerfile
-    ports:
-      - "3000:3000"
+      dockerfile: Dockerfile.node
+      args:
+        SERVICE_PATH: services/auth-service
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in backend/.env}
+      KAFKA_BROKER: kafka:9092
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in backend/.env}
+      ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:?Set ACCESS_TOKEN_SECRET in backend/.env}
+      REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET:?Set REFRESH_TOKEN_SECRET in backend/.env}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      TASKS_SERVICE_URL: http://tasks-service:4000
+      PRODUCTIVITY_TIMER_SERVICE_URL: http://productivity-timer:6000
+      GROUP_PRODUCTIVITY_TIMER_SERVICE_URL: http://group-productivity-timer:9000
+      DASHBOARD_SERVICE_URL: http://dashboard-service:7000
     depends_on:
-      - kafka
-      - redis
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
   tasks-service:
-    build: 
-      context: .
-      dockerfile: services/tasks-service/Dockerfile
-    ports:
-      - "4000:4000"
-    depends_on:
-      - kafka
-  analytics-service:
-    build: ./services/analytics-service
-    ports:
-      - "7000:7000"
-    depends_on:
-      - kafka
-  leaderboard-service:
     build:
       context: .
-      dockerfile: services/leaderboard-service/Dockerfile
+      dockerfile: Dockerfile.node
+      args:
+        SERVICE_PATH: services/tasks-service
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in backend/.env}
+      KAFKA_BROKER: kafka:9092
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in backend/.env}
+      JWT_SECRET: ${ACCESS_TOKEN_SECRET:?Set ACCESS_TOKEN_SECRET in backend/.env}
     depends_on:
-      - kafka
-      - redis
-  point-distribution-service:
-    build: 
-      context: .
-      dockerfile: services/point-distribution-service/Dockerfile
-    depends_on:
-      - kafka
-      - redis
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
   productivity-timer:
-    build: 
+    build:
       context: .
-      dockerfile: services/scheduler-service/Dockerfile
-    ports:
-      - "6000:6000"
+      dockerfile: Dockerfile.node
+      args:
+        SERVICE_PATH: services/productivity-timer
+    environment:
+      NODE_ENV: production
+      PORT: 6000
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in backend/.env}
+      KAFKA_BROKER: kafka:9092
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in backend/.env}
     depends_on:
-      - kafka
-      - redis
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
+  group-productivity-timer:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+      args:
+        SERVICE_PATH: services/group-productivity-timer
+    environment:
+      NODE_ENV: production
+      PORT: 9000
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in backend/.env}
+      KAFKA_BROKER: kafka:9092
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in backend/.env}
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+      args:
+        SERVICE_PATH: services/notification-service
+    environment:
+      NODE_ENV: production
+      PORT: 10000
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in backend/.env}
+      KAFKA_BROKER: kafka:9092
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in backend/.env}
+      PRODX_SERVICE_KEY: ${PRODX_SERVICE_KEY:?Set PRODX_SERVICE_KEY in backend/.env}
+      API_GATEWAY_URL: http://api-gateway:3000/api/v1
+    depends_on:
+      kafka:
+        condition: service_healthy
+      api-gateway:
+        condition: service_started
+    restart: unless-stopped
+
+  dashboard-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+      args:
+        SERVICE_PATH: services/dashboard-service
+    environment:
+      NODE_ENV: production
+      PORT: 7000
+      MONGODB_URI: ${MONGODB_URI:?Set MONGODB_URI in backend/.env}
+      KAFKA_BROKER: kafka:9092
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in backend/.env}
+      APP_URL: ${CORS_ORIGIN:?Set CORS_ORIGIN in backend/.env}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-meta-llama/llama-3.1-8b-instruct}
+    depends_on:
+      kafka:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  socket-gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+      args:
+        SERVICE_PATH: services/socket-gateway
+    environment:
+      NODE_ENV: production
+      PORT: 11000
+      KAFKA_BROKER: kafka:9092
+      CORS_ORIGIN: ${CORS_ORIGIN:?Set CORS_ORIGIN in backend/.env}
+      ACCESS_TOKEN_SECRET: ${ACCESS_TOKEN_SECRET:?Set ACCESS_TOKEN_SECRET in backend/.env}
+    ports:
+      - "127.0.0.1:11000:11000"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  zookeeper-data:
+  zookeeper-log:
+  kafka-data:
+  redis-data:

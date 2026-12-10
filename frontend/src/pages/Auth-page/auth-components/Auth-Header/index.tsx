@@ -1,6 +1,5 @@
 import { Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { Link } from 'react-router-dom';
 import { spring } from '@/lib/motion';
 import { LinkButton } from '@/pages/LandingPage/landingPage-components/shared';
 

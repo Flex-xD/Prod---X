@@ -3,7 +3,7 @@ import { logger } from "../utils/winston-logger";
 
 const kafka = new Kafka({
     clientId: "ProdX",
-    brokers: ["localhost:9092"],
+    brokers: [process.env.KAFKA_BROKER || "localhost:9092"],
     logLevel: logLevel.ERROR
 })
 

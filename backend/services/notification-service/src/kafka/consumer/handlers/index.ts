@@ -24,7 +24,7 @@ export const handlers = {
         try {
             logger.info("Sending API request to : /create-notification")
             const response = await axios.post(
-                "http://localhost:3000/api/v1/notification/create-notification",
+                `${process.env.API_GATEWAY_URL || "http://localhost:3000/api/v1"}/notification/create-notification`,
                 {
                     to: groupProductivityTimer.invitedUsersId,
                     from: userId,

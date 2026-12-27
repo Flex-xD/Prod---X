@@ -9,14 +9,7 @@ import { sendResponse } from "../shared/utils/response-utils";
 import Token from "../shared/models/Token";
 import { emitEvent } from "../kafka/producer";
 import User from "../shared/models/User";
-
-const REFRESH_COOKIE_OPTIONS = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    path: "/",
-    maxAge: 30 * 24 * 60 * 60 * 1000
-};
+import { REFRESH_COOKIE_OPTIONS } from "../shared/config/refresh-cookie";
 
 
 // ? REGISTER CONTROLLER (Local Auth)

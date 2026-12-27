@@ -15,12 +15,18 @@ export const userAppStore = create<IAppState>()(
             ...userSlice(set , get ,store)
         })  , 
         {
-            name:'auth-storage', 
-            partialize:((state) => ({
-                isAuthenticated:state.isAuthenticated , 
-                accessToken:state.accessToken , 
-                user_id:state.user_id
-            }))
+            name: "auth-storage",
+            version: 1,
+            migrate: () => ({
+                isAuthenticated: false,
+                accessToken: undefined,
+                user_id: "",
+            }),
+            partialize: () => ({
+                isAuthenticated: false,
+                accessToken: undefined,
+                user_id: "",
+            }),
         }
     )
 )

@@ -19,7 +19,8 @@ const PORT = process.env.PORT || 5000;
 app.use(cors({
     origin: process.env.CORS_ORIGIN || "http://localhost:5173",
     credentials: true,
-    methods: ["GET", "POST", "PUT", "DELETE", "PATCH"]
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
+    allowedHeaders: ["Content-Type", "Authorization"],
 }));
 
 app.use(cookieParser());
@@ -30,7 +31,11 @@ app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/user" , userRoutes);
 
 app.use((err: unknown, req: Request, res: Response, next: NextFunction) => {
-    return sendError(res, { error: err });
+    const statusCode = typeof err === "object" && err !== null && "statusCode" in err
+        && typeof err.statusCode === "number"
+        ? err.statusCode
+        : 500;
+    return sendError(res, { statusCode, error: err });
 })
 
 app.listen(PORT, async () => {

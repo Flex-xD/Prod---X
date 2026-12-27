@@ -4,8 +4,11 @@ import type { IUser } from "@/pages/Productivity-timer-pages/timer-components/ty
 import type { ApiResponse } from "@/types/api-response"
 import apiClient from "@/utils/Axios-client"
 import { useQuery } from "@tanstack/react-query"
+import { userAppStore } from "@/store"
 
 export const useUserData = () => {
+    const accessToken = userAppStore((state) => state.accessToken);
+
     return useQuery({
         queryKey: QUERY_KEYS.PROFILE.ME,
         queryFn: async () => {
@@ -17,5 +20,6 @@ export const useUserData = () => {
         retry: 1,
         refetchOnWindowFocus: false,
         refetchOnReconnect: false,
+        enabled: Boolean(accessToken),
     })
 }

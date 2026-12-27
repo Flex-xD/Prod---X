@@ -24,20 +24,13 @@ const useGoogleAuth = () => {
                 toast.error(data?.message || "User login failed");
                 return;
             }
-            await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PROFILE.ME });
-
             setIsAuthenticated(true);
             setAccessToken(data.data.accessToken);
             setUserId(data.data.user._id);
+            await queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PROFILE.ME });
 
             toast.success(data.message);
             return await navigate("/dashboard");
-        },
-        onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: QUERY_KEYS.PROFILE.ME });
-
-            // queryClient.cancelQueries({ queryKey: QUERY_KEYS.PROFILE_PAGE.ME });
-            // const prev = queryClient.getQueryData(QUERY_KEYS.PROFILE.ME);
         },
         onError: (error: AxiosError | Error) => {
             console.log("Error while logging in user with google auth : ", error);

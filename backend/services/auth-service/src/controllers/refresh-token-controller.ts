@@ -8,14 +8,7 @@ import { signAccessToken } from "../utils/generate-token";
 import { sendResponse } from "../shared/utils/response-utils";
 import { ApiError } from "../shared/utils/api-error";
 import { generateRefreshToken } from "../shared/utils/refresh-token";
-
-const REFRESH_COOKIE_OPTIONS = {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax" as const,
-    path: "/",
-    maxAge: 30 * 24 * 60 * 60 * 1000,
-};
+import { REFRESH_COOKIE_OPTIONS } from "../shared/config/refresh-cookie";
 
 export async function refresh(req: Request, res: Response) {
     const refreshPlain = req.cookies?.refreshToken;

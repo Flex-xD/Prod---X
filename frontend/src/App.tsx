@@ -4,7 +4,7 @@ import ProdXDashboard from "./pages/Dashboard";
 import ProdXLandingPage from "./pages/LandingPage";
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { userAppStore } from "./store";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Loader } from "lucide-react";
 import { ProtectedRoutes } from "./custom-components/protected-routes";
 import { PublicRoutes } from "./custom-components/public-routes";
@@ -16,6 +16,8 @@ import { toast } from "sonner";
 import { usePresence } from "./context/user-presence-context";
 import {  useQueryClient } from "@tanstack/react-query";
 import { QUERY_KEYS } from "./constants/query-keys";
+import axios from "axios";
+import { refreshAccessToken } from "./utils/Axios-client";
 
 
 // * Have a single source of truth here for authentication right now there is !!accessToken and one is isAuthenticated. . .
@@ -34,10 +36,37 @@ function App() {
 
   const setIsAuthenticated = userAppStore((state) => state.setIsAuthenticated);
   const setUserId = userAppStore((state) => state.setUserId);
-
+  const accessToken = userAppStore((state) => state.accessToken);
   const user_id = userAppStore((state) => state.user_id);
+  const [isAuthInitialized, setIsAuthInitialized] = useState(false);
+  const [authInitializationError, setAuthInitializationError] = useState(false);
+  const [authInitializationAttempt, setAuthInitializationAttempt] = useState(0);
 
   const { data, isPending, isError } = useUserData();
+
+  useEffect(() => {
+    let active = true;
+    setAuthInitializationError(false);
+
+    refreshAccessToken().catch((error: unknown) => {
+      if (!active) return;
+
+      const store = userAppStore.getState();
+      store.clearAccessToken();
+      store.setIsAuthenticated(false);
+      store.setUserId("");
+
+      if (!axios.isAxiosError(error) || error.response?.status !== 401) {
+        setAuthInitializationError(true);
+      }
+    }).finally(() => {
+      if (active) setIsAuthInitialized(true);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [authInitializationAttempt]);
 
   // * SINGLE source of truth for invitation toasts.
   // * (There used to be a second listener below with a broken cleanup that never
@@ -58,21 +87,33 @@ function App() {
   }, [user_id, queryClient]);
 
   useEffect(() => {
-    if (data?.success) {
+    if (data?.success && accessToken) {
       setIsAuthenticated(true);
       setUserId(data.data._id);
-    }
-    if (isError) {
+    } else if (isError && accessToken) {
       setIsAuthenticated(false);
     }
-  }, [data, setIsAuthenticated]);
+  }, [data, isError, accessToken, setIsAuthenticated, setUserId]);
 
-  if (isPending) {
+  if (!isAuthInitialized || (Boolean(accessToken) && isPending)) {
     return <div className="h-screen w-screen flex justify-center items-center">
       <Loader />
     </div>;
   }
 
+  if (authInitializationError) {
+    return (
+      <div role="alert" className="h-screen w-screen flex flex-col justify-center items-center gap-4">
+        <p>Unable to restore your session. Check your connection and try again.</p>
+        <button onClick={() => {
+          setIsAuthInitialized(false);
+          setAuthInitializationAttempt((attempt) => attempt + 1);
+        }}>
+          Retry
+        </button>
+      </div>
+    );
+  }
 
 
   console.log("This is App.tsx : ", "data :", data, "ispending : ", isPending, "isError : ", isError);

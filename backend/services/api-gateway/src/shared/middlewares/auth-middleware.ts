@@ -39,7 +39,14 @@ export const authMiddleware = async (req: IAuthRequest, res: Response, next: Nex
 
         console.log(" AUTH ERROR:", error);
 
-        if (error.name === "TokenExpiredError") {
+        if (typeof error?.statusCode === "number") {
+            return sendError(res, {
+                statusCode: error.statusCode,
+                message: error.message || "Authentication failed",
+            });
+        }
+
+        if (error?.name === "TokenExpiredError") {
             return sendError(res, {
                 statusCode: 401,
                 message: "jwt expired"
@@ -47,7 +54,7 @@ export const authMiddleware = async (req: IAuthRequest, res: Response, next: Nex
         }
         
 
-        if (error.name === "JsonWebTokenError") {
+        if (error?.name === "JsonWebTokenError") {
             return sendError(res, {
                 statusCode: 401,
                 message: "invalid token"
